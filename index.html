@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wedal — Clipes</title>
+<style>
+:root { --bg:#0b0e14; --card:#141926; --card2:#1a2133; --line:#232b3f; --txt:#e8ecf4; --mut:#8a93a8; --acc:#3b82f6; }
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:var(--bg); color:var(--txt); font-family:'Segoe UI',system-ui,sans-serif; min-height:100vh; }
+header { display:flex; align-items:center; gap:12px; padding:18px 28px; border-bottom:1px solid var(--line); position:sticky; top:0; background:rgba(11,14,20,.92); backdrop-filter:blur(8px); z-index:5; }
+.logo { width:34px; height:34px; border-radius:9px; background:linear-gradient(135deg,#3b82f6,#1d4ed8); display:flex; align-items:center; justify-content:center; font-weight:800; font-size:15px; color:#fff; }
+header h1 { font-size:19px; font-weight:700; }
+header .mut { color:var(--mut); font-size:13px; margin-left:auto; }
+main { max-width:1180px; margin:0 auto; padding:32px 24px 80px; }
+.channel { display:flex; align-items:center; gap:16px; margin-bottom:28px; }
+.avatar { width:64px; height:64px; border-radius:50%; background:linear-gradient(135deg,#1d4ed8,#0ea5e9); display:flex; align-items:center; justify-content:center; font-size:26px; font-weight:800; color:#fff; flex-shrink:0; }
+.channel h2 { font-size:24px; font-weight:800; }
+.channel .meta { color:var(--mut); font-size:14px; margin-top:3px; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:18px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; cursor:pointer; transition:transform .15s, border-color .15s; }
+.card:hover { transform:translateY(-3px); border-color:var(--acc); }
+.thumb { position:relative; aspect-ratio:16/9; background:var(--card2); }
+.thumb img { width:100%; height:100%; object-fit:cover; display:block; }
+.thumb .noimg { width:100%; height:100%; display:flex; align-items:center; justify-content:center; color:var(--mut); font-size:13px; }
+.badge { position:absolute; right:8px; bottom:8px; background:rgba(0,0,0,.72); border-radius:6px; padding:2px 7px; font-size:12px; font-weight:600; }
+.play { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; opacity:0; transition:opacity .15s; background:rgba(0,0,0,.25); }
+.card:hover .play { opacity:1; }
+.play svg { width:52px; height:52px; }
+.info { padding:12px 14px; }
+.info .t { font-size:14px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.info .d { color:var(--mut); font-size:12px; margin-top:3px; display:flex; justify-content:space-between; }
+.dl { color:var(--acc); text-decoration:none; font-size:12px; display:inline-flex; gap:4px; align-items:center; margin-top:6px; }
+.dl:hover { text-decoration:underline; }
+.empty { color:var(--mut); text-align:center; padding:70px 20px; }
+.empty .big { font-size:44px; margin-bottom:12px; }
+.empty h3 { color:var(--txt); margin-bottom:8px; }
+/* modal video */
+.modal { position:fixed; inset:0; background:rgba(0,0,0,.85); display:none; align-items:center; justify-content:center; z-index:50; padding:24px; }
+.modal.open { display:flex; }
+.modal .box { width:min(960px,100%); }
+.modal video { width:100%; max-height:78vh; border-radius:12px; background:#000; display:block; }
+.modal .bar { display:flex; align-items:center; gap:14px; margin-top:12px; }
+.modal .bar .t { font-weight:600; }
+.modal .bar .a { margin-left:auto; display:flex; gap:10px; }
+.btn { background:var(--acc); color:#fff; border:0; border-radius:8px; padding:9px 18px; font-size:14px; font-weight:600; cursor:pointer; text-decoration:none; }
+.btn.ghost { background:var(--card2); color:var(--txt); }
+footer { text-align:center; color:var(--mut); font-size:12px; padding:20px; border-top:1px solid var(--line); }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">W</div>
+  <h1>Wedal</h1>
+  <div class="mut">clipes da comunidade</div>
+</header>
+<main>
+  <div class="channel">
+    <div class="avatar" id="avatar">?</div>
+    <div>
+      <h2 id="cname">A carregar…</h2>
+      <div class="meta" id="cmeta"></div>
+    </div>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty" style="display:none">
+    <div class="big">🎬</div>
+    <h3>Sem clipes ainda</h3>
+    Os clipes partilhados nesta conta aparecem aqui.
+  </div>
+</main>
+<div class="modal" id="modal" onclick="if(event.target===this)closeModal()">
+  <div class="box">
+    <video id="vid" controls playsinline></video>
+    <div class="bar">
+      <div class="t" id="mtitle"></div>
+      <div class="a">
+        <a class="btn ghost" id="mdownload" target="_blank" rel="noopener">Descarregar</a>
+        <button class="btn" onclick="closeModal()">Fechar</button>
+      </div>
+    </div>
+  </div>
+</div>
+<footer>alojado no GitHub Pages · feito com Wedal</footer>
+<script>
+function getUserId() {
+  const q = new URLSearchParams(location.search).get('u');
+  if (q) return q;
+  const h = decodeURIComponent(location.hash.replace('#',''));
+  if (h) return h;
+  const m = location.pathname.match(/u\/([A-Za-z0-9_-]+)/);
+  return m ? m[1] : null;
+}
+async function load() {
+  const uid = getUserId();
+  let data;
+  try {
+    const r = await fetch('clips.json', {cache:'no-store'});
+    data = await r.json();
+  } catch (e) { document.getElementById('cname').textContent = 'Erro a carregar'; return; }
+  const users = data.users || {};
+  const u = uid ? users[uid] : null;
+  if (!u) {
+    document.getElementById('cname').textContent = 'Canal não encontrado';
+    document.getElementById('cmeta').textContent = uid ? ('id: ' + uid) : 'falta o id no link (?u=ID)';
+    document.getElementById('empty').style.display = 'block';
+    document.getElementById('grid').style.display = 'none';
+    return;
+  }
+  document.getElementById('cname').textContent = u.name || 'Canal';
+  document.getElementById('avatar').textContent = (u.name || '?')[0].toUpperCase();
+  const clips = u.clips || [];
+  document.getElementById('cmeta').textContent = clips.length + (clips.length === 1 ? ' clipe' : ' clipes');
+  const grid = document.getElementById('grid');
+  if (!clips.length) { document.getElementById('empty').style.display = 'block'; grid.style.display = 'none'; return; }
+  grid.style.display = 'grid';
+  grid.innerHTML = '';
+  for (const c of clips.slice().reverse()) {
+    const el = document.createElement('div');
+    el.className = 'card';
+    el.onclick = () => openClip(c);
+    const thumb = c.thumb
+      ? '<img src="' + esc(c.thumb) + '" loading="lazy" onerror="this.remove()">'
+      : '<div class="noimg">sem miniatura</div>';
+    el.innerHTML = '<div class="thumb">' + thumb +
+      '<div class="badge">' + fmtDur(c.duration) + '</div>' +
+      '<div class="play"><svg viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></div></div>' +
+      '<div class="info"><div class="t">' + esc(c.title || 'sem título') + '</div>' +
+      '<div class="d"><span>' + esc(c.date || '') + '</span></div></div>';
+    grid.appendChild(el);
+  }
+}
+function esc(s) { const d = document.createElement('div'); d.textContent = String(s); return d.innerHTML; }
+function fmtDur(s) { if (!s && s !== 0) return ''; const m = Math.floor(s/60), r = Math.round(s%60); return m + ':' + String(r).padStart(2,'0'); }
+function openClip(c) {
+  const v = document.getElementById('vid');
+  v.src = c.url;
+  document.getElementById('mtitle').textContent = c.title || 'Clipe';
+  document.getElementById('mdownload').href = c.url;
+  document.getElementById('modal').classList.add('open');
+  v.play().catch(()=>{});
+}
+function closeModal() {
+  const v = document.getElementById('vid');
+  v.pause(); v.removeAttribute('src'); v.load();
+  document.getElementById('modal').classList.remove('open');
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+load();
+</script>
+</body>
+</html>
