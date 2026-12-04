@@ -83,6 +83,17 @@ footer { text-align:center; color:var(--mut); font-size:12px; padding:20px; bord
 </div>
 <footer>alojado no GitHub Pages · feito com Wedal</footer>
 <script>
+const RAW_REPO = 'broasBL/wedal'; // clips.json vem directo do commit (sem cache da CDN)
+let lastData = '';
+async function fetchClips() {
+  // raw.githubusercontent + cache-buster => chega segundos apos o commit
+  try {
+    const r = await fetch('https://raw.githubusercontent.com/' + RAW_REPO + '/main/clips.json?cb=' + Date.now(), {cache:'no-store'});
+    if (r.ok) return await r.json();
+  } catch (e) {}
+  const r = await fetch('clips.json?cb=' + Date.now(), {cache:'no-store'});
+  return await r.json();
+}
 function getUserId() {
   const q = new URLSearchParams(location.search).get('u');
   if (q) return q;
@@ -95,8 +106,8 @@ async function load() {
   const uid = getUserId();
   let data;
   try {
-    const r = await fetch('clips.json', {cache:'no-store'});
-    data = await r.json();
+    data = await fetchClips();
+    lastData = JSON.stringify(data);
   } catch (e) { document.getElementById('cname').textContent = 'Erro a carregar'; return; }
   const users = data.users || {};
   const u = uid ? users[uid] : null;
@@ -147,6 +158,19 @@ function closeModal() {
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 load();
+// auto-atualizacao: novo clipe aparece sozinho, sem recarregar a pagina
+setInterval(async () => {
+  if (document.visibilityState !== 'visible') return;
+  try {
+    const data = await fetchClips();
+    const fresh = JSON.stringify(data);
+    if (fresh !== lastData) {
+      lastData = fresh;
+      const modalOpen = document.getElementById('modal').classList.contains('open');
+      if (!modalOpen) await load();
+    }
+  } catch (e) {}
+}, 15000);
 </script>
 </body>
 </html>
